@@ -1,0 +1,45 @@
+# 音乐分析工具配置文件
+
+# 节拍检测（beat_this）
+beat:
+  model: "final0"       # beat_this 模型: final0/final1/final2/small0
+  device: "cpu"         # cpu / cuda / cuda:0
+
+# 外部工具
+tools:
+  ffprobe: "ffprobe"
+  ffmpeg: "ffmpeg"
+
+# 歌词识别模型（Fun-ASR-Nano）
+asr:
+  model: "/data2/audio_algo/models/opensource/Fun-ASR/FunaASR-Nano-2512"  # 服务器本地已下载模型
+  vad_model: "fsmn-vad"                    # VAD 分段，提供句级时间戳
+  device: "cuda"                           # cuda / cpu
+  hub: "ms"                                # 模型下载源: ms(ModelScope)/hf(HuggingFace)，本地路径时无效
+  language: "zh"                           # 语言
+  itn: true                                # 逆文本正则化
+
+# Web API
+api:
+  host: "0.0.0.0"
+  port: 5004
+  upload_folder: "./uploads"
+  request_timeout: 900               # 请求超时秒数
+  max_file_size_mb: 50               # 上传文件大小限制
+  auth_token: ""                     # 鉴权 token，为空则不鉴权
+
+# 和弦分析
+chord:
+  roll_on: 0.8                       # Chordino roll_on 参数
+
+# 合并
+merge:
+  # 节拍时间容差（秒）
+  beat_tolerance: 0.5
+  # 首拍优化：歌曲开始多少秒内检查
+  first_beat_check_window: 2.0
+
+# 日志
+logging:
+  level: "INFO"
+  file: ""                           # 留空则输出到 stdout

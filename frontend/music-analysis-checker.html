@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音乐分析可视化工具</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            flex: 1;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-top: 0;
+        }
+
+        .upload-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .upload-group label {
+            font-weight: bold;
+        }
+
+        .upload-group input[type=file] {
+            margin-right: 8px;
+        }
+
+        .upload-group button {
+            padding: 6px 18px;
+            font-size: 1em;
+            border-radius: 4px;
+            border: none;
+            background: #2196f3;
+            color: #fff;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .upload-group button:disabled {
+            background: #90caf9;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin: 10px 0;
+            color: #1976d2;
+            font-weight: bold;
+        }
+
+        .error {
+            color: #d32f2f;
+            font-weight: bold;
+        }
+
+        .results-section {
+            margin-top: 24px;
+        }
+
+        .metadata-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .metadata-item {
+            background: #f0f8ff;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .metadata-label {
+            color: #888;
+            font-size: 0.95em;
+        }
+
+        .bars-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .bar {
+            background: #f9f9f9;
+            border-radius: 4px;
+            border: 1px solid #eee;
+            padding: 10px;
+        }
+
+        .bar-header {
+            font-weight: bold;
+            margin-bottom: 6px;
+            color: #1976d2;
+        }
+
+        .beats-container {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .beat {
+            background: #e3f2fd;
+            border-radius: 3px;
+            padding: 3px 8px;
+            min-width: 28px;
+            text-align: center;
+        }
+
+        .lyrics-container {
+            background: #f1f8e9;
+            border-radius: 3px;
+            padding: 5px 8px;
+            min-height: 20px;
+            line-height: 1.6;
+        }
+
+        .lyric.anacrusis {
+            color: #666;
+            font-style: italic;
+            border-bottom: 1px dashed #999;
+        }
+
+        .lyric.continue {
+            color: #bdbdbd;
+        }
+
+        .lyric.normal {
+            color: #333;
+        }
+
+        /* 播放高亮 */
+        .bar.active {
+            border-color: #1976d2;
+            border-width: 2px;
+            background: #e3f2fd;
+            box-shadow: 0 0 8px rgba(25, 118, 210, 0.3);
+        }
+        .beat.active {
+            background: #ff9800;
+            color: #fff;
+            font-weight: bold;
+            transform: scale(1.15);
+        }
+        .lyric.active {
+            background: #fff176;
+            color: #e65100;
+            font-weight: bold;
+            border-radius: 3px;
+            padding: 1px 2px;
+        }
+
+        .player-section {
+            position: fixed;
+            left: 0; right: 0; bottom: 0;
+            background: #fffde7;
+            border-top: 1px solid #ffe082;
+            box-shadow: 0 -2px 10px #0001;
+            z-index: 100;
+            padding: 12px 0 8px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        audio {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .progress-bar {
+            height: 5px;
+            background: #e0e0e0;
+            margin-top: 5px;
+            border-radius: 3px;
+            overflow: hidden;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .progress {
+            height: 100%;
+            background: #42a5f5;
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .time-display {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>音乐分析可视化工具</h1>
+        <div class="upload-group">
+            <label for="audio-upload">音频文件：</label>
+            <input type="file" id="audio-upload" accept="audio/*">
+            <button id="analyze-btn" disabled>上传并分析</button>
+            <label for="data-upload" style="margin-left:24px;">或分析数据(JSON)：</label>
+            <input type="file" id="data-upload" accept=".json">
+        </div>
+        <div id="status" class="status"></div>
+        <div class="results-section" id="results-section" style="display:none;">
+            <div class="metadata-grid" id="metadata-container"></div>
+            <div class="bars-container" id="bars-container"></div>
+        </div>
+    </div>
+    <div class="player-section" id="player-section" style="display:none;">
+        <audio id="audio-player" controls></audio>
+        <div class="progress-bar">
+            <div class="progress" id="progress-bar"></div>
+        </div>
+        <div class="time-display">
+            <span id="current-time">0:00</span>
+            <span id="duration">0:00</span>
+        </div>
+    </div>
+
+    <script>
+        let analysisData = null;
+        let selectedAudioFile = null;
+        const audioUpload = document.getElementById('audio-upload');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const dataUpload = document.getElementById('data-upload');
+        const statusDiv = document.getElementById('status');
+        const playerSection = document.getElementById('player-section');
+        const audioElement = document.getElementById('audio-player');
+        const progressBar = document.getElementById('progress-bar');
+        const currentTimeDisplay = document.getElementById('current-time');
+        const durationDisplay = document.getElementById('duration');
+        const resultsSection = document.getElementById('results-section');
+        const metadataContainer = document.getElementById('metadata-container');
+        const barsContainer = document.getElementById('bars-container');
+
+        // 音频文件选择
+        audioUpload.addEventListener('change', function (e) {
+            selectedAudioFile = e.target.files[0] || null;
+            analyzeBtn.disabled = !selectedAudioFile;
+            statusDiv.textContent = '';
+            if (selectedAudioFile) {
+                const url = URL.createObjectURL(selectedAudioFile);
+                audioElement.src = url;
+                playerSection.style.display = '';
+                audioElement.addEventListener('loadedmetadata', function () {
+                    durationDisplay.textContent = formatTime(audioElement.duration);
+                });
+                audioElement.addEventListener('timeupdate', function () {
+                    currentTimeDisplay.textContent = formatTime(audioElement.currentTime);
+                    progressBar.style.width = (audioElement.currentTime / audioElement.duration * 100) + '%';
+                    updateHighlights(audioElement.currentTime);
+                });
+            }
+        });
+
+        // 上传并分析
+        analyzeBtn.addEventListener('click', function () {
+            if (!selectedAudioFile) return;
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = '分析中...';
+            statusDiv.textContent = '分析中，请稍候...';
+            resultsSection.style.display = 'none';
+            barsContainer.innerHTML = '';
+            metadataContainer.innerHTML = '';
+            const formData = new FormData();
+            formData.append('file', selectedAudioFile);
+            fetch('/api/analyze', {
+                method: 'POST',
+                body: formData
+            })
+            .then(async resp => {
+                if (!resp.ok) {
+                    const text = await resp.text();
+                    throw new Error(text);
+                }
+                return resp.json();
+            })
+            .then(data => {
+                analysisData = data;
+                renderAnalysisData();
+                resultsSection.style.display = '';
+                statusDiv.textContent = '分析完成！';
+            })
+            .catch(err => {
+                statusDiv.innerHTML = '<span class="error">分析失败: ' + err.message + '</span>';
+            })
+            .finally(() => {
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = '上传并分析';
+            });
+        });
+
+        // 本地JSON上传
+        dataUpload.addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    try {
+                        analysisData = JSON.parse(e.target.result);
+                        renderAnalysisData();
+                        resultsSection.style.display = '';
+                        statusDiv.textContent = '已加载本地分析数据';
+                    } catch (error) {
+                        statusDiv.innerHTML = '<span class="error">解析JSON文件失败: ' + error.message + '</span>';
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        function renderAnalysisData() {
+            if (!analysisData) return;
+            // 渲染元数据
+            metadataContainer.innerHTML = '';
+            const metadata = analysisData.metadata;
+            const metadataItems = [
+                { label: '歌曲名称', value: metadata.name },
+                { label: 'BPM', value: metadata.bpm },
+                { label: '调性', value: metadata.key },
+                { label: '拍号', value: metadata.time_signature }
+            ];
+            if (metadata.composer) metadataItems.push({ label: '作曲', value: metadata.composer });
+            if (metadata.lyricist) metadataItems.push({ label: '作词', value: metadata.lyricist });
+            metadataItems.forEach(item => {
+                const itemElement = document.createElement('div');
+                itemElement.className = 'metadata-item';
+                itemElement.innerHTML = `<div class="metadata-label">${item.label}</div><div>${item.value || '-'}</div>`;
+                metadataContainer.appendChild(itemElement);
+            });
+            // 渲染小节
+            barsContainer.innerHTML = '';
+            analysisData.bars.forEach((bar, index) => {
+                const barElement = document.createElement('div');
+                barElement.className = 'bar';
+                barElement.dataset.startTime = bar.start_time;
+                barElement.dataset.endTime = bar.end_time;
+                // 小节标题
+                const barHeader = document.createElement('div');
+                barHeader.className = 'bar-header';
+                barHeader.innerHTML = `<span>小节 ${index + 1}</span> <span>${bar.start_time.toFixed(2)}s - ${bar.end_time.toFixed(2)}s</span>`;
+                // 节拍和和弦
+                const beatsContainer = document.createElement('div');
+                beatsContainer.className = 'beats-container';
+                bar.beats.forEach(beat => {
+                    const beatElement = document.createElement('div');
+                    beatElement.className = 'beat';
+                    beatElement.dataset.time = beat.time;
+                    beatElement.textContent = beat.chord || '-';
+                    beatsContainer.appendChild(beatElement);
+                });
+                // 歌词
+                const lyricsContainer = document.createElement('div');
+                lyricsContainer.className = 'lyrics-container';
+                if (bar.lyrics && bar.lyrics.length > 0) {
+                    bar.lyrics.forEach(lyric => {
+                        const lyricElement = document.createElement('span');
+                        lyricElement.className = `lyric ${lyric.type}`;
+                        lyricElement.textContent = lyric.text + ' ';
+                        lyricElement.dataset.time = lyric.time;
+                        lyricsContainer.appendChild(lyricElement);
+                    });
+                } else {
+                    lyricsContainer.textContent = '无歌词';
+                }
+                barElement.appendChild(barHeader);
+                barElement.appendChild(beatsContainer);
+                barElement.appendChild(lyricsContainer);
+                barsContainer.appendChild(barElement);
+            });
+        }
+
+        function updateHighlights(currentTime) {
+            if (!analysisData) return;
+            document.querySelectorAll('.bar.active, .beat.active, .lyric.active').forEach(el => {
+                el.classList.remove('active');
+            });
+            const currentBar = Array.from(document.querySelectorAll('.bar')).find(bar => {
+                const start = parseFloat(bar.dataset.startTime);
+                const end = parseFloat(bar.dataset.endTime);
+                return currentTime >= start && currentTime < end;
+            });
+            if (currentBar) {
+                currentBar.classList.add('active');
+                const beats = Array.from(currentBar.querySelectorAll('.beat'));
+                if (beats.length > 0) {
+                    const closestBeat = beats.reduce((prev, curr) => {
+                        const prevDiff = Math.abs(parseFloat(prev.dataset.time) - currentTime);
+                        const currDiff = Math.abs(parseFloat(curr.dataset.time) - currentTime);
+                        return currDiff < prevDiff ? curr : prev;
+                    });
+                    closestBeat.classList.add('active');
+                }
+                const lyrics = Array.from(currentBar.querySelectorAll('.lyric'));
+                if (lyrics.length > 0) {
+                    const closestLyric = lyrics.reduce((prev, curr) => {
+                        const prevTime = parseFloat(prev.dataset.time || 0);
+                        const currTime = parseFloat(curr.dataset.time || 0);
+                        const prevDiff = Math.abs(prevTime - currentTime);
+                        const currDiff = Math.abs(currTime - currentTime);
+                        return currDiff < prevDiff ? curr : prev;
+                    });
+                    closestLyric.classList.add('active');
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>

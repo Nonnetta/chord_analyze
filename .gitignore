@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# 环境/缓存
+.pytest_cache/
+.nox/
+.tox/
+.numpy_cache/
+.ipynb_checkpoints/
+*.lock
+
+# 模型权重（大文件，不纳入版本控制）
+model/
+*.ckpt
+*.pt
+*.safetensors
+*.bin
+*.onnx
+*.pth
+
+# 运行时产物
+test_audio/*.json
+test_audio/*.beats.json
+test_audio/*.chords.json
+test_audio/*.lyrics.json
+test_audio/*.analysis.json
+test_audio/*.wav
+test_audio/*.lrc
+uploads/
+temp_*/
+temp_chunks/
+*.log
+
+# 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
